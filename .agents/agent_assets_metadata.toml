@@ -490,3 +490,31 @@ mtime_ms = 1795796932762
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/7ef8f317-7cb7-486c-b496-c3f395559529/f99093f3-103a-417e-8542-6ced5c53eb11"
 storage_version_token = "1795796947727941"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Nq8OQX2gWokbhYJ4Ppxc9"
+uri = "file://generated-artifacts/PFVL-GitHub-Completo-2026-11-27-aviso-alteracoes-atualizado.zip"
+type = "unspecified"
+title = "ZIP atualizado para o Git"
+description = "Exportação do projeto PFVL com a correção mais recente de alterações não salvas. Inclui arquivos rastreados pelo Git e exclui dependências, builds e arquivos anexados."
+logical_id = "b97373fa-27c6-4f4f-b5ab-85c7655652fa"
+content_hash = "sha256:dd0aba5f448cc7caa0bf5da0206da748a5f1836aad905d9d159e56f71649df79"
+size = 1215846
+mtime_ms = 1795812558045
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/b97373fa-27c6-4f4f-b5ab-85c7655652fa/122e5e5b-5807-43ca-81bc-ad04e4dd6493"
+storage_version_token = "1795812576520005"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "B_vnauv_rDzvra85-p9AV"
+uri = "file://generated-artifacts/PFVL-GitHub-Completo-2026-11-28-voltar-chrome.zip"
+type = "unspecified"
+title = "ZIP atualizado para o GitHub"
+description = "Projeto PFVL completo com a correção do Voltar no Chrome e a proteção contra alterações não salvas; inclui as mudanças locais e o novo arquivo de memória do projeto."
+logical_id = "17af2320-5c4c-4cfa-88c3-9ba4dd5a0cc6"
+content_hash = "sha256:33400d300aa6810deef5b0e4af94da27a160b5bdc913a9fb44b38c06d3f54b25"
+size = 1230072
+mtime_ms = 1795837734918
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/17af2320-5c4c-4cfa-88c3-9ba4dd5a0cc6/dbbdda4b-2c39-4825-8a43-087ff4e56a77"
+storage_version_token = "1795837745137553"
+content_type = "application/octet-stream"

@@ -155,6 +155,9 @@ export function UnsavedChangesGuard() {
   const navigationPending = useRef(false);
   const allowNextPop = useRef(false);
   const replayingButton = useRef<HTMLButtonElement | null>(null);
+  const navigationApi = (window as Window & {
+    navigation?: EventTarget & { traverseTo?: (key: string) => unknown };
+  }).navigation;
 
   useEffect(() => {
     currentUrl.current = window.location.href;
@@ -175,6 +178,18 @@ export function UnsavedChangesGuard() {
         if (!form.isConnected) {
           dirtyForms.current.delete(form);
           baselines.current.delete(form);
+        }
+      }
+      // Recheck live form values immediately before navigation. Browser
+      // history traversal can restore control values before popstate runs,
+      // and controlled React state may not have rendered that change yet.
+      // Keep already-dirty forms dirty here; only an actual input/change
+      // event should clear them when the user restores the original values.
+      for (const form of Array.from(document.forms)) {
+        if (!isUnsavedForm(form)) continue;
+        const baseline = baselines.current.get(form);
+        if (baseline !== undefined && getFormSnapshot(form) !== baseline) {
+          dirtyForms.current.add(form);
         }
       }
       return dirtyForms.current.size > 0
@@ -208,6 +223,11 @@ export function UnsavedChangesGuard() {
     const handleFocus = (event: FocusEvent) => {
       const form = getFormFromTarget(event.target);
       if (!form || !isUnsavedForm(form) || dirtyForms.current.has(form)) return;
+      baselines.current.set(form, getFormSnapshot(form));
+    };
+    const handleBeforeInput = (event: Event) => {
+      const form = getFormFromTarget(event.target);
+      if (!form || !isUnsavedForm(form) || baselines.current.has(form)) return;
       baselines.current.set(form, getFormSnapshot(form));
     };
     const handleInput = (event: Event) => {
@@ -296,6 +316,7 @@ export function UnsavedChangesGuard() {
     const handlePopState = (event: PopStateEvent) => {
       if (allowNextPop.current) {
         allowNextPop.current = false;
+        navigationPending.current = false;
         currentUrl.current = window.location.href;
         return;
       }
@@ -326,8 +347,48 @@ export function UnsavedChangesGuard() {
         }, 300);
       });
     };
+    const handleNavigate = (event: Event) => {
+      const navigationEvent = event as Event & {
+        canIntercept?: boolean;
+        navigationType?: string;
+        destination?: { key?: string };
+      };
+      if (
+        allowNextPop.current
+        || !event.cancelable
+        || !navigationEvent.canIntercept
+        || navigationEvent.navigationType !== "traverse"
+        || navigationPending.current
+        || !hasUnsavedChanges()
+      ) return;
+
+      // Stop same-document Back/Forward before Chrome commits the traversal.
+      // If the user confirms, replay it after clearing the dirty state.
+      event.preventDefault();
+      const destinationKey = navigationEvent.destination?.key;
+      navigationPending.current = true;
+      void confirm().then((confirmed) => {
+        if (!confirmed) {
+          navigationPending.current = false;
+          return;
+        }
+        for (const form of dirtyForms.current) {
+          baselines.current.set(form, getFormSnapshot(form));
+        }
+        dirtyForms.current.clear();
+        allowNextPop.current = true;
+        window.setTimeout(() => {
+          if (destinationKey && navigationApi?.traverseTo) {
+            void navigationApi.traverseTo(destinationKey);
+          } else {
+            window.history.back();
+          }
+        }, 0);
+      });
+    };
 
     document.addEventListener("focusin", handleFocus, true);
+    document.addEventListener("beforeinput", handleBeforeInput, true);
     document.addEventListener("input", handleInput, true);
     document.addEventListener("change", handleInput, true);
     document.addEventListener("reset", handleReset, true);
@@ -335,12 +396,14 @@ export function UnsavedChangesGuard() {
     document.addEventListener("click", handleClick, true);
     window.addEventListener("beforeunload", handleBeforeUnload);
     window.addEventListener("popstate", handlePopState, true);
+    navigationApi?.addEventListener("navigate", handleNavigate);
     window.addEventListener("pushState", updateCurrentUrl);
     window.addEventListener("replaceState", updateCurrentUrl);
     window.addEventListener("hashchange", updateCurrentUrl);
 
     return () => {
       document.removeEventListener("focusin", handleFocus, true);
+      document.removeEventListener("beforeinput", handleBeforeInput, true);
       document.removeEventListener("input", handleInput, true);
       document.removeEventListener("change", handleInput, true);
       document.removeEventListener("reset", handleReset, true);
@@ -348,6 +411,7 @@ export function UnsavedChangesGuard() {
       document.removeEventListener("click", handleClick, true);
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("popstate", handlePopState, true);
+      navigationApi?.removeEventListener("navigate", handleNavigate);
       window.removeEventListener("pushState", updateCurrentUrl);
       window.removeEventListener("replaceState", updateCurrentUrl);
       window.removeEventListener("hashchange", updateCurrentUrl);
