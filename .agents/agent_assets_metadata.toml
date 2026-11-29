@@ -518,3 +518,17 @@ mtime_ms = 1795837734918
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/17af2320-5c4c-4cfa-88c3-9ba4dd5a0cc6/dbbdda4b-2c39-4825-8a43-087ff4e56a77"
 storage_version_token = "1795837745137553"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "fMzj-J9dSer3w3T5UPLap"
+uri = "file://generated-artifacts/PFVL-GitHub-Completo-2026-11-28-atualizado.zip"
+type = "unspecified"
+title = "ZIP atualizado para o GitHub"
+description = "Pacote completo do projeto, incluindo a alteração local mais recente. Integridade verificada; 370 arquivos."
+logical_id = "6fcfc867-45ad-441d-b311-a299f5f03b41"
+content_hash = "sha256:9f61b3681f21c3f7adb14c4f3e4516a27da3be4ecbe8763237b07e43349ca970"
+size = 1200949
+mtime_ms = 1795894604286
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/6fcfc867-45ad-441d-b311-a299f5f03b41/8a9b3f05-0b57-471c-a29a-3d3595233947"
+storage_version_token = "1795894610369055"
+content_type = "application/octet-stream"

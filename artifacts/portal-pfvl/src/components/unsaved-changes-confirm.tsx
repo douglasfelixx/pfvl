@@ -147,12 +147,14 @@ function isPlainPrimaryClick(event: MouseEvent) {
  * confirmation dialog.
  */
 export function UnsavedChangesGuard() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { confirm, dialog } = useUnsavedChangesConfirm();
   const baselines = useRef(new Map<HTMLFormElement, string>());
   const dirtyForms = useRef(new Set<HTMLFormElement>());
   const currentUrl = useRef(window.location.href);
   const navigationPending = useRef(false);
+  const restoringHistoryEntry = useRef(false);
+  const pendingHistoryDestination = useRef<string | null>(null);
   const allowNextPop = useRef(false);
   const replayingButton = useRef<HTMLButtonElement | null>(null);
   const navigationApi = (window as Window & {
@@ -250,6 +252,30 @@ export function UnsavedChangesGuard() {
         dirtyForms.current.delete(form);
       }, 0);
     };
+    const setConfirmedHistoryDestination = (destinationUrl: string) => {
+      try {
+        const destination = new URL(destinationUrl, window.location.href);
+        if (destination.origin !== window.location.origin) return;
+        setLocation(`${destination.pathname}${destination.search}${destination.hash}`, { replace: true });
+      } catch {
+        // Ignore malformed destinations; the browser traversal remains the fallback.
+      }
+    };
+    const replayConfirmedHistory = (destinationUrl: string | null, replay: () => void) => {
+      pendingHistoryDestination.current = destinationUrl;
+      allowNextPop.current = true;
+      replay();
+      if (!destinationUrl) return;
+      window.setTimeout(() => {
+        if (!allowNextPop.current || pendingHistoryDestination.current !== destinationUrl) return;
+        allowNextPop.current = false;
+        pendingHistoryDestination.current = null;
+        // Safari can complete its history traversal without notifying the SPA
+        // router consistently. Replace the current entry to guarantee the
+        // confirmed destination is rendered without adding another history item.
+        setConfirmedHistoryDestination(destinationUrl);
+      }, 500);
+    };
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!hasUnsavedChanges()) return;
       event.preventDefault();
@@ -318,6 +344,28 @@ export function UnsavedChangesGuard() {
         allowNextPop.current = false;
         navigationPending.current = false;
         currentUrl.current = window.location.href;
+        const destination = pendingHistoryDestination.current;
+        pendingHistoryDestination.current = null;
+        if (destination) setConfirmedHistoryDestination(destination);
+        return;
+      }
+      if (restoringHistoryEntry.current) {
+        event.stopImmediatePropagation();
+        restoringHistoryEntry.current = false;
+        currentUrl.current = window.location.href;
+        void confirm().then((confirmed) => {
+          navigationPending.current = false;
+          const destination = pendingHistoryDestination.current;
+          if (!confirmed) {
+            pendingHistoryDestination.current = null;
+            return;
+          }
+          for (const form of dirtyForms.current) {
+            baselines.current.set(form, getFormSnapshot(form));
+          }
+          dirtyForms.current.clear();
+          replayConfirmedHistory(destination, () => window.history.back());
+        });
         return;
       }
       if (navigationPending.current || !hasUnsavedChanges()) {
@@ -325,33 +373,20 @@ export function UnsavedChangesGuard() {
         return;
       }
 
-      const destination = window.location.href;
+      pendingHistoryDestination.current = window.location.href;
       event.stopImmediatePropagation();
-      window.history.pushState(window.history.state, "", currentUrl.current);
       navigationPending.current = true;
-      void confirm().then((confirmed) => {
-        navigationPending.current = false;
-        if (!confirmed) return;
-        for (const form of dirtyForms.current) {
-          baselines.current.set(form, getFormSnapshot(form));
-        }
-        dirtyForms.current.clear();
-        // The previous entry is the destination the user was navigating to.
-        allowNextPop.current = true;
-        window.history.back();
-        window.setTimeout(() => {
-          if (allowNextPop.current) {
-            allowNextPop.current = false;
-            window.history.pushState({}, "", destination);
-          }
-        }, 300);
-      });
+      // popstate fires after the browser has already moved to the destination.
+      // Restore the exact entry we just left before opening the dialog so the
+      // user can remain on this page without changing the history stack.
+      restoringHistoryEntry.current = true;
+      window.history.forward();
     };
     const handleNavigate = (event: Event) => {
       const navigationEvent = event as Event & {
         canIntercept?: boolean;
         navigationType?: string;
-        destination?: { key?: string };
+        destination?: { key?: string; url?: string };
       };
       if (
         allowNextPop.current
@@ -366,22 +401,30 @@ export function UnsavedChangesGuard() {
       // If the user confirms, replay it after clearing the dirty state.
       event.preventDefault();
       const destinationKey = navigationEvent.destination?.key;
+      const destinationUrl = navigationEvent.destination?.url ?? null;
       navigationPending.current = true;
       void confirm().then((confirmed) => {
         if (!confirmed) {
           navigationPending.current = false;
+          pendingHistoryDestination.current = null;
           return;
         }
         for (const form of dirtyForms.current) {
           baselines.current.set(form, getFormSnapshot(form));
         }
         dirtyForms.current.clear();
-        allowNextPop.current = true;
         window.setTimeout(() => {
           if (destinationKey && navigationApi?.traverseTo) {
-            void navigationApi.traverseTo(destinationKey);
+            replayConfirmedHistory(destinationUrl, () => {
+              const traversal = navigationApi.traverseTo?.(destinationKey) as
+                | { committed?: Promise<unknown> }
+                | undefined;
+              void traversal?.committed?.catch(() => {
+                if (allowNextPop.current) window.history.back();
+              });
+            });
           } else {
-            window.history.back();
+            replayConfirmedHistory(destinationUrl, () => window.history.back());
           }
         }, 0);
       });
@@ -416,7 +459,7 @@ export function UnsavedChangesGuard() {
       window.removeEventListener("replaceState", updateCurrentUrl);
       window.removeEventListener("hashchange", updateCurrentUrl);
     };
-  }, [confirm]);
+  }, [confirm, setLocation]);
 
   return dialog;
 }
