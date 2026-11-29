@@ -546,3 +546,17 @@ mtime_ms = 1795976748290
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/b062235d-c96b-4759-9723-8bf14b0f8785/05552986-8be6-4fee-9add-8c1764c4c642"
 storage_version_token = "1795976754521822"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "CHIPzLm6X20n3up69yhH2"
+uri = "file://generated-artifacts/PFVL-GitHub-Completo-2026-11-29-voltar-safari-v2.zip"
+type = "unspecified"
+title = "ZIP atualizado para o GitHub"
+description = "370 arquivos do projeto, incluindo a última correção de navegação do painel. Integridade verificada."
+logical_id = "0b9e632c-873c-4f06-aab0-d3a77d00967d"
+content_hash = "sha256:e1dcdb5483e55c77c948f7d237842658388c9920efdea1cef08fc4d5354999ca"
+size = 1202054
+mtime_ms = 1795978015346
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/0b9e632c-873c-4f06-aab0-d3a77d00967d/0ed36a40-c15f-4527-b960-3cd7f1e6825f"
+storage_version_token = "1795978020393566"
+content_type = "application/octet-stream"

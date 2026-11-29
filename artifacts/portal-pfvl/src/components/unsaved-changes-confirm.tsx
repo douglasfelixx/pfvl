@@ -152,6 +152,7 @@ export function UnsavedChangesGuard() {
   const baselines = useRef(new Map<HTMLFormElement, string>());
   const dirtyForms = useRef(new Set<HTMLFormElement>());
   const currentUrl = useRef(window.location.href);
+  const currentHistoryState = useRef(window.history.state);
   const navigationPending = useRef(false);
   const restoringHistoryEntry = useRef(false);
   const pendingHistoryDestination = useRef<string | null>(null);
@@ -163,6 +164,7 @@ export function UnsavedChangesGuard() {
 
   useEffect(() => {
     currentUrl.current = window.location.href;
+    currentHistoryState.current = window.history.state;
     for (const form of dirtyForms.current) {
       if (!form.isConnected) {
         dirtyForms.current.delete(form);
@@ -174,6 +176,7 @@ export function UnsavedChangesGuard() {
   useEffect(() => {
     const updateCurrentUrl = () => {
       currentUrl.current = window.location.href;
+      currentHistoryState.current = window.history.state;
     };
     const hasUnsavedChanges = () => {
       for (const form of dirtyForms.current) {
@@ -262,22 +265,6 @@ export function UnsavedChangesGuard() {
       }
     };
     const replayConfirmedHistory = (destinationUrl: string | null, replay: () => void) => {
-      if (destinationUrl) {
-        try {
-          const destination = new URL(destinationUrl, window.location.href);
-          if (destination.origin === window.location.origin) {
-            pendingHistoryDestination.current = null;
-            allowNextPop.current = false;
-            navigationPending.current = false;
-            // For same-origin SPA routes, update Wouter directly instead of
-            // relying on Safari to replay a canceled browser traversal.
-            setLocation(`${destination.pathname}${destination.search}${destination.hash}`, { replace: true });
-            return;
-          }
-        } catch {
-          // Fall through to the browser's history traversal.
-        }
-      }
       pendingHistoryDestination.current = destinationUrl;
       allowNextPop.current = true;
       replay();
@@ -286,9 +273,9 @@ export function UnsavedChangesGuard() {
         if (!allowNextPop.current || pendingHistoryDestination.current !== destinationUrl) return;
         allowNextPop.current = false;
         pendingHistoryDestination.current = null;
-        // Safari can complete its history traversal without notifying the SPA
-        // router consistently. Replace the current entry to guarantee the
-        // confirmed destination is rendered without adding another history item.
+        // Some Safari traversals update the address bar without notifying the
+        // SPA router consistently. Reconcile the rendered route with the
+        // destination already selected by the browser.
         setConfirmedHistoryDestination(destinationUrl);
       }, 500);
     };
@@ -360,6 +347,7 @@ export function UnsavedChangesGuard() {
         allowNextPop.current = false;
         navigationPending.current = false;
         currentUrl.current = window.location.href;
+        currentHistoryState.current = window.history.state;
         const destination = pendingHistoryDestination.current;
         pendingHistoryDestination.current = null;
         if (destination) setConfirmedHistoryDestination(destination);
@@ -369,6 +357,7 @@ export function UnsavedChangesGuard() {
         event.stopImmediatePropagation();
         restoringHistoryEntry.current = false;
         currentUrl.current = window.location.href;
+        currentHistoryState.current = window.history.state;
         void confirm().then((confirmed) => {
           navigationPending.current = false;
           const destination = pendingHistoryDestination.current;
@@ -386,17 +375,41 @@ export function UnsavedChangesGuard() {
       }
       if (navigationPending.current || !hasUnsavedChanges()) {
         currentUrl.current = window.location.href;
+        currentHistoryState.current = window.history.state;
         return;
       }
 
-      pendingHistoryDestination.current = window.location.href;
+      const destination = window.location.href;
       event.stopImmediatePropagation();
       navigationPending.current = true;
-      // popstate fires after the browser has already moved to the destination.
-      // Restore the exact entry we just left before opening the dialog so the
-      // user can remain on this page without changing the history stack.
-      restoringHistoryEntry.current = true;
-      window.history.forward();
+      pendingHistoryDestination.current = destination;
+      // Safari fires popstate only after moving the history pointer. Recreate
+      // the entry we just left immediately, so cancelling the prompt leaves
+      // the browser on a real current entry rather than a pending forward
+      // traversal. This prevents the next Back action from skipping a page.
+      try {
+        window.history.pushState(currentHistoryState.current, "", currentUrl.current);
+        currentUrl.current = window.location.href;
+        currentHistoryState.current = window.history.state;
+      } catch {
+        // Keep a traversal-based fallback for browsers that reject pushState.
+        restoringHistoryEntry.current = true;
+        window.history.forward();
+        return;
+      }
+      void confirm().then((confirmed) => {
+        navigationPending.current = false;
+        const pendingDestination = pendingHistoryDestination.current;
+        if (!confirmed) {
+          pendingHistoryDestination.current = null;
+          return;
+        }
+        for (const form of dirtyForms.current) {
+          baselines.current.set(form, getFormSnapshot(form));
+        }
+        dirtyForms.current.clear();
+        replayConfirmedHistory(pendingDestination, () => window.history.back());
+      });
     };
     const handleNavigate = (event: Event) => {
       const navigationEvent = event as Event & {
