@@ -262,6 +262,22 @@ export function UnsavedChangesGuard() {
       }
     };
     const replayConfirmedHistory = (destinationUrl: string | null, replay: () => void) => {
+      if (destinationUrl) {
+        try {
+          const destination = new URL(destinationUrl, window.location.href);
+          if (destination.origin === window.location.origin) {
+            pendingHistoryDestination.current = null;
+            allowNextPop.current = false;
+            navigationPending.current = false;
+            // For same-origin SPA routes, update Wouter directly instead of
+            // relying on Safari to replay a canceled browser traversal.
+            setLocation(`${destination.pathname}${destination.search}${destination.hash}`, { replace: true });
+            return;
+          }
+        } catch {
+          // Fall through to the browser's history traversal.
+        }
+      }
       pendingHistoryDestination.current = destinationUrl;
       allowNextPop.current = true;
       replay();

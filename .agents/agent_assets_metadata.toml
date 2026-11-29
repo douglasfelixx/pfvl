@@ -532,3 +532,17 @@ mtime_ms = 1795894604286
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/6fcfc867-45ad-441d-b311-a299f5f03b41/8a9b3f05-0b57-471c-a29a-3d3595233947"
 storage_version_token = "1795894610369055"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "bbOcCezN1lpw1FG7IYSwZ"
+uri = "file://generated-artifacts/PFVL-GitHub-Completo-2026-11-29-voltar-safari.zip"
+type = "unspecified"
+title = "ZIP completo atualizado para o GitHub"
+description = "370 arquivos do projeto, incluindo a correção mais recente do Voltar no Safari. Integridade verificada."
+logical_id = "b062235d-c96b-4759-9723-8bf14b0f8785"
+content_hash = "sha256:b386cd4186de97895db9233411ed082c0e3688f53f926bd44a89499493e7ed28"
+size = 1201811
+mtime_ms = 1795976748290
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:ed4953c0-b374-4282-a99f-860d20335ed9/b062235d-c96b-4759-9723-8bf14b0f8785/05552986-8be6-4fee-9add-8c1764c4c642"
+storage_version_token = "1795976754521822"
+content_type = "application/octet-stream"
